@@ -1,0 +1,6 @@
+{
+  "name": "Sentinet AI Diagnostics",
+  "description": "AI Intelligence Layer and Diagnostics Dashboard for performance analysis, confusion matrix, latency tracking, architecture benchmarks, and model testing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
