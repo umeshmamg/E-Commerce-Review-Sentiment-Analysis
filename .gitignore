@@ -3,41 +3,25 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Environments
-.venv
-env/
+# Environments & local settings
+.venv/
 venv/
 ENV/
+env/
 .env
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IDE files
 .vscode/
 .idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
 
-# OS files
-.DS_Store
-Thumbs.db
-
-# Project-specific data & model files (due to size constraints)
-data/Raw/
-data/processed/*.csv
-!data/processed/aspect_summary.csv
-data/processed/*.pkl
-models/
-*.pkl
-*.zip
-*.pptx
-
-# Web app specific ignores
+# Web dependencies
 sentinet-ai/node_modules/
 sentinet-ai/dist/
 sentinet-ai/.env
 sentinet-ai/*.log
+
+# Exclude reports and presentation as requested
+reports/
+*.pptx
+*.zip
+
+# Exclude large raw datasets (>100MB limit)
+data/Raw/
