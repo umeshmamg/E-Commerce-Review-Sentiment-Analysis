@@ -1,42 +1,85 @@
-# E-Commerce Review Sentiment Analysis
+# E-Commerce Review Sentiment Analysis (Sentinet AI)
 
-This project trains a sentiment classifier for Amazon-style product reviews.
+An end-to-end NLP sentiment analysis and review fraud detection platform for Amazon-style e-commerce reviews, powered by a Python machine learning backend and the **Sentinet AI** web frontend (`sentinet-ai/`).
+
+## Architecture
+
+- **Frontend (`sentinet-ai/`)**: React 19, Vite, Tailwind CSS, and Lucide icons featuring:
+  - **Diagnostics**: Confusion matrix telemetry, model benchmarks, and AI diagnostic reports.
+  - **Live Playground**: Real-time sentiment classification (`CLEAN`, `FLAGGED`, `SUSPICIOUS`, `FRAUD`), aspect-based sentiment breakdown, confidence scores, and word-level attributions.
+  - **Explorer & Data Hub**: Review inspection, search filtering, and dataset overview.
+- **API & ML Bridge (`sentinet-ai/server.ts` & `src/predict_api.py`)**: Express server on port `3000` serving the Sentinet AI app and invoking the Python `.venv` inference pipeline (plus optional Gemini diagnostics via `GEMINI_API_KEY`).
+- **ML Pipeline (`src/`, `main.py`)**:
+  - Text preprocessing (`src/preprocessing.py`) and TF-IDF vectorization (`src/feature_extraction.py`).
+  - Sentiment classifiers (`LogisticRegression`, `LinearSVC`, `MultinomialNB`, `RandomForestClassifier`) with negation resolution (`src/predict.py`).
+  - Unsupervised anomaly/fake-review detection using `IsolationForest` (`src/fake_detection.py`).
+  - Aspect-based sentiment analysis (`src/aspect_analysis.py`) and explainability (`src/explainability.py`).
+
+## Project Structure
+
+- `sentinet-ai/`: Sentinet AI React frontend and Express backend server (`server.ts`).
+- `src/`: Python preprocessing, feature extraction, training, inference, fraud detection, aspect analysis, and `predict_api.py` bridge.
+- `data/Raw/`: Original review datasets (`train.ft.csv`, `test.ft.csv`).
+- `data/processed/`: Cleaned train/test CSVs, TF-IDF features, and `aspect_summary.csv`.
+- `models/`: Trained sentiment models (`best_model.pkl`, `svm.pkl`, `naive_bayes.pkl`, `random_forest.pkl`), `tfidf_vectorizer.pkl`, and `fake_detector_unsupervised.pkl`.
+- `reports/`: Evaluation metrics (`metrics.json`) and feedback logs.
+- `dashboard/`: Optional standalone Streamlit dashboard (`dashboard/app.py`).
 
 ## Setup
 
-1. Create and activate a virtual environment.
-2. Install dependencies:
+### 1. Python ML Backend
+
+1. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   # Windows:
+   .venv\Scripts\activate
+   # macOS/Linux:
+   source .venv/bin/activate
+   ```
+2. Install Python dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-3. Run the full pipeline:
+3. (Optional) Train models and generate metrics if `models/` is not already populated:
    ```bash
    python main.py
    ```
 
-## Project structure
+### 2. Sentinet AI Frontend & Server
 
-- data/Raw contains the original review files.
-- data/Processed stores cleaned train/test CSV files.
-- models stores trained classifiers.
-- reports stores evaluation metrics.
+1. Navigate to the frontend directory and install Node.js dependencies:
+   ```bash
+   cd sentinet-ai
+   npm install
+   ```
+2. (Optional) Set `GEMINI_API_KEY` in `sentinet-ai/.env` for Gemini-powered AI diagnostic reports (the app works with built-in local fallbacks if omitted).
+3. Run in **development mode** (Vite HMR + Express API):
+   ```bash
+   npm run dev
+   ```
+4. Or build and run in **production mode**:
+   ```bash
+   npm run build
+   node dist/server.cjs
+   ```
+5. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Dashboard Features
+## API Endpoints
 
-The Streamlit dashboard (dashboard/app.py) includes:
+- `GET /api/health` — Server health check.
+- `POST /api/playground/evaluate` — Runs sentiment, fraud risk, aspect analysis, and word attribution via `src/predict_api.py`.
+- `POST /api/diagnostics/analyze` — Generates diagnostic telemetry summaries.
 
-- Aspect-based sentiment analysis: extracts known aspects from a review and shows per-aspect sentiment and confidence.
-- Model comparison table: quick view of saved models and accuracies from `reports/metrics.json`.
-- Interactive charts: label distribution and other interactive plots sourced from processed data.
-- Confidence score: overall prediction includes a progress bar showing model confidence.
-- Word clouds: generate a quick word cloud from input text or datasets for visual inspection.
+## Alternative: Streamlit Dashboard
 
-Run the dashboard:
+If you also want to run the legacy Python-only Streamlit dashboard:
 
 ```bash
 streamlit run dashboard/app.py
 ```
 
-Notes:
-- If you see sklearn version warnings when loading saved models, re-save models using your current scikit-learn version to avoid compatibility issues.
-- Add or update `data/processed/aspect_summary.csv` to control which aspects are detected.
+## Notes
+
+- Add or update `data/processed/aspect_summary.csv` to control which product aspects are detected.
+- If you encounter `scikit-learn` version warnings when loading `.pkl` models, re-run `python main.py` in your active environment to re-save them.
