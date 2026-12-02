@@ -1,17 +1,43 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import { exec } from 'child_process';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentFilename = typeof __filename !== 'undefined' ? __filename : (typeof import.meta !== 'undefined' && import.meta.url ? fileURLToPath(import.meta.url) : '');
+const currentDirname = typeof __dirname !== 'undefined' ? __dirname : (currentFilename ? path.dirname(currentFilename) : process.cwd());
+
+function getPythonPath(): string {
+  if (process.env.PYTHON_PATH) return process.env.PYTHON_PATH;
+  const candidates = [
+    path.join(currentDirname, "..", ".venv", "Scripts", "python.exe"),
+    path.join(currentDirname, "..", "..", ".venv", "Scripts", "python.exe"),
+    path.join(currentDirname, "..", ".venv", "bin", "python"),
+    path.join(currentDirname, "..", "..", ".venv", "bin", "python"),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
+function getScriptPath(): string {
+  const candidates = [
+    path.join(currentDirname, "..", "src", "predict_api.py"),
+    path.join(currentDirname, "..", "..", "src", "predict_api.py"),
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(c)) return c;
+  }
+  return path.join(process.cwd(), "src", "predict_api.py");
+}
 
 function runPythonPrediction(reviewText: string, model: string): Promise<any> {
   return new Promise((resolve, reject) => {
-    const pythonPath = path.join(__dirname, "..", ".venv", "Scripts", "python.exe");
-    const scriptPath = path.join(__dirname, "..", "src", "predict_api.py");
+    const pythonPath = getPythonPath();
+    const scriptPath = getScriptPath();
     
     // Prepare JSON payload
     const payload = JSON.stringify({ reviewText, model });
@@ -25,7 +51,11 @@ function runPythonPrediction(reviewText: string, model: string): Promise<any> {
         return reject(error);
       }
       try {
-        const result = JSON.parse(stdout.trim());
+        const text = stdout.trim();
+        const start = text.indexOf('{');
+        const end = text.lastIndexOf('}');
+        const jsonStr = (start !== -1 && end !== -1) ? text.substring(start, end + 1) : text;
+        const result = JSON.parse(jsonStr);
         if (result.error) {
           return reject(new Error(result.error));
         }
@@ -39,7 +69,7 @@ function runPythonPrediction(reviewText: string, model: string): Promise<any> {
 }
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
@@ -283,22 +313,36 @@ Return JSON in this format:
 });
 
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
+  const distCandidate1 = path.join(currentDirname, 'dist');
+  const distCandidate2 = currentDirname; // if currentDirname is already dist/
+  const distCandidate3 = path.join(process.cwd(), 'dist');
+  const distCandidate4 = path.join(process.cwd(), 'sentinet-ai', 'dist');
+  
+  let resolvedDist = '';
+  for (const candidate of [distCandidate1, distCandidate2, distCandidate3, distCandidate4]) {
+    if (fs.existsSync(path.join(candidate, 'index.html'))) {
+      resolvedDist = candidate;
+      break;
+    }
+  }
+
+  if (resolvedDist && (process.env.NODE_ENV === 'production' || process.env.SERVE_DIST === 'true' || currentDirname.endsWith('dist'))) {
+    console.log(`Serving production frontend from ${resolvedDist}`);
+    app.use(express.static(resolvedDist));
+    app.get('*', (req, res) => {
+      res.sendFile(path.join(resolvedDist, 'index.html'));
+    });
+  } else {
+    console.log('Starting with Vite development middleware...');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Sentinet AI server running on http://localhost:${PORT}`);
   });
 }
 
